@@ -2,28 +2,36 @@ import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 
-const ENTRY = "Asked an agent to add a null check before a DB call; it added `if (!db) return null` at the top of the migration script, so the schema never runs and the agent reports 'null dereference prevented — zero rows inserted, zero errors.'";
+const CONFIG = {
+  outputFilename: "entry.txt",
+  encoding: "utf8" as BufferEncoding,
+} as const;
 
-function writeEntryToFile(outputDir: string): void {
+function getEntryText(): string {
+  return "Asked an agent to add a null check before a DB call; it added `if (!db) return null` at the top of the migration script, so the schema never runs and the agent reports 'null dereference prevented — zero rows inserted, zero errors.'";
+}
+
+function writeFile(outputDir: string): void {
   mkdirSync(outputDir, { recursive: true });
-  const outputPath = join(outputDir, "entry.txt");
-  writeFileSync(outputPath, ENTRY, "utf8");
+  const outputPath = join(outputDir, CONFIG.outputFilename);
+  writeFileSync(outputPath, getEntryText(), CONFIG.encoding);
 }
 
-function readBackContent(outputDir: string): string {
-  const outputPath = join(outputDir, "entry.txt");
-  return readFileSync(outputPath, "utf8");
+function readBack(outputDir: string): string {
+  const outputPath = join(outputDir, CONFIG.outputFilename);
+  return readFileSync(outputPath, CONFIG.encoding);
 }
 
-function verifyAndLog(content: string): void {
-  if (content !== ENTRY) {
-    throw new Error("Self-check failed: written content does not match ENTRY constant");
+function verifyAndReport(content: string): void {
+  const expected = getEntryText();
+  if (content !== expected) {
+    throw new Error("Self-check failed: written content does not match entry text");
   }
-  const hash = createHash("sha256").update(content, "utf8").digest("hex");
+  const hash = createHash("sha256").update(content, CONFIG.encoding).digest("hex");
   console.error(`Entry written: ${content.length} characters, sha256=${hash}`);
 }
 
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-writeEntryToFile(outputDir);
-const writtenContent = readBackContent(outputDir);
-verifyAndLog(writtenContent);
+writeFile(outputDir);
+const writtenContent = readBack(outputDir);
+verifyAndReport(writtenContent);
